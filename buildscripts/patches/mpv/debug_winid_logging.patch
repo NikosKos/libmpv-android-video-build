@@ -10,6 +10,50 @@ index a56bb1f37c..aaca4b6863 100644
      sources += files('audio/out/ao_audiotrack.c',
                       'misc/jni.c',
                       'osdep/android/strnlen.c',
+diff --git a/video/out/vo.c b/video/out/vo.c
+index 4fab586dfd..2e1107044a 100644
+--- a/video/out/vo.c
++++ b/video/out/vo.c
+@@ -23,6 +23,10 @@
+ #include <pthread.h>
+ #include <math.h>
+ 
++#ifdef __ANDROID__
++#include <android/log.h>
++#endif
++
+ #include "mpv_talloc.h"
+ 
+ #include "config.h"
+@@ -859,6 +863,14 @@ static bool render_frame(struct vo *vo)
+                (in->current_frame->display_synced && in->current_frame->num_vsyncs < 1) ||
+                !in->current_frame->display_synced)
+     {
++#ifdef __ANDROID__
++        if (!strcmp(vo->driver->name, "mediacodec_embed")) {
++            __android_log_print(ANDROID_LOG_WARN, "vo_core_debug",
++                                 "render_frame: early goto done paused=%d current_frame=%p hasframe=%d display_synced=%d",
++                                 in->paused, (void *)in->current_frame, in->hasframe,
++                                 in->current_frame ? in->current_frame->display_synced : -1);
++        }
++#endif
+         goto done;
+     }
+ 
+@@ -915,6 +927,13 @@ static bool render_frame(struct vo *vo)
+ 
+     if (in->dropped_frame) {
+         in->drop_count += 1;
++#ifdef __ANDROID__
++        if (!strcmp(vo->driver->name, "mediacodec_embed")) {
++            __android_log_print(ANDROID_LOG_WARN, "vo_core_debug",
++                                 "render_frame: DROPPED pts=%lld end_time=%lld now=%lld display_synced=%d",
++                                 (long long)pts, (long long)end_time, (long long)now, frame->display_synced);
++        }
++#endif
+     } else {
+         in->rendering = true;
+         in->hasframe_rendered = true;
 diff --git a/video/out/vo_mediacodec_embed.c b/video/out/vo_mediacodec_embed.c
 index 08d3866d57..0800ed0b99 100644
 --- a/video/out/vo_mediacodec_embed.c
