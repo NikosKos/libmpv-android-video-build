@@ -10,8 +10,37 @@ index a56bb1f37c..aaca4b6863 100644
      sources += files('audio/out/ao_audiotrack.c',
                       'misc/jni.c',
                       'osdep/android/strnlen.c',
+diff --git a/player/playloop.c b/player/playloop.c
+index eb42a3131c..6798c619f1 100644
+--- a/player/playloop.c
++++ b/player/playloop.c
+@@ -15,6 +15,9 @@
+  * License along with mpv.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++#ifdef __ANDROID__
++#include <android/log.h>
++#endif
+ #include <assert.h>
+ #include <inttypes.h>
+ #include <math.h>
+@@ -991,6 +994,14 @@ int handle_force_window(struct MPContext *mpctx, bool force)
+                          mpctx->video_status == STATUS_EOF && mpctx->vo_chain &&
+                          !mpctx->video_out->config_ok;
+ 
++#ifdef __ANDROID__
++    __android_log_print(ANDROID_LOG_WARN, "vo_core_debug",
++                         "handle_force_window: act=%d vo_chain=%p stalled_video=%d "
++                         "video_status=%d config_ok=%d",
++                         act, (void *)mpctx->vo_chain, stalled_video,
++                         mpctx->video_status,
++                         mpctx->vo_chain ? mpctx->video_out->config_ok : -1);
++#endif
+     // Don't interfere with real video playback
+     if (mpctx->vo_chain && !stalled_video)
+         return 0;
 diff --git a/video/out/vo.c b/video/out/vo.c
-index 4fab586dfd..2e1107044a 100644
+index 4fab586dfd..7cd2acf795 100644
 --- a/video/out/vo.c
 +++ b/video/out/vo.c
 @@ -23,6 +23,10 @@
@@ -25,7 +54,19 @@ index 4fab586dfd..2e1107044a 100644
  #include "mpv_talloc.h"
  
  #include "config.h"
-@@ -859,6 +863,14 @@ static bool render_frame(struct vo *vo)
+@@ -614,6 +618,11 @@ static void run_reconfig(void *p)
+         *ret = vo->driver->reconfig(vo, vo->params);
+     }
+     vo->config_ok = *ret >= 0;
++#ifdef __ANDROID__
++    __android_log_print(ANDROID_LOG_WARN, "vo_core_debug",
++                         "run_reconfig: imgfmt=%d w=%d h=%d ret=%d config_ok=%d",
++                         params->imgfmt, params->w, params->h, *ret, vo->config_ok);
++#endif
+     if (vo->config_ok) {
+         check_vo_caps(vo);
+     } else {
+@@ -859,6 +868,14 @@ static bool render_frame(struct vo *vo)
                 (in->current_frame->display_synced && in->current_frame->num_vsyncs < 1) ||
                 !in->current_frame->display_synced)
      {
@@ -40,7 +81,7 @@ index 4fab586dfd..2e1107044a 100644
          goto done;
      }
  
-@@ -915,6 +927,13 @@ static bool render_frame(struct vo *vo)
+@@ -915,6 +932,13 @@ static bool render_frame(struct vo *vo)
  
      if (in->dropped_frame) {
          in->drop_count += 1;
