@@ -1,0 +1,45 @@
+diff --git a/meson.build b/meson.build
+index a56bb1f37c..aaca4b6863 100644
+--- a/meson.build
++++ b/meson.build
+@@ -458,6 +458,7 @@ endif
+ features += {'android': host_machine.system() == 'android'}
+ if features['android']
+     dependencies += cc.find_library('android')
++    dependencies += cc.find_library('log')
+     sources += files('audio/out/ao_audiotrack.c',
+                      'misc/jni.c',
+                      'osdep/android/strnlen.c',
+diff --git a/video/out/vo_mediacodec_embed.c b/video/out/vo_mediacodec_embed.c
+index 08d3866d57..758c0f0a30 100644
+--- a/video/out/vo_mediacodec_embed.c
++++ b/video/out/vo_mediacodec_embed.c
+@@ -15,6 +15,7 @@
+  * License along with mpv.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++#include <android/log.h>
+ #include <libavcodec/mediacodec.h>
+ #include <libavutil/hwcontext.h>
+ #include <libavutil/hwcontext_mediacodec.h>
+@@ -37,6 +38,9 @@ static AVBufferRef *create_mediacodec_device_ref(struct vo *vo)
+ 
+     AVHWDeviceContext *ctx = (void *)device_ref->data;
+     AVMediaCodecDeviceContext *hwctx = ctx->hwctx;
++    __android_log_print(ANDROID_LOG_WARN, "vo_mediacodec_embed",
++                         "create_mediacodec_device_ref: WinID=%lld",
++                         (long long)vo->opts->WinID);
+     assert(vo->opts->WinID != 0 && vo->opts->WinID != -1);
+     hwctx->surface = (void *)(intptr_t)(vo->opts->WinID);
+ 
+@@ -72,7 +76,9 @@ static void flip_page(struct vo *vo)
+         return;
+ 
+     AVMediaCodecBuffer *buffer = (AVMediaCodecBuffer *)p->next_image->planes[3];
+-    av_mediacodec_release_buffer(buffer, 1);
++    int ret = av_mediacodec_release_buffer(buffer, 1);
++    __android_log_print(ANDROID_LOG_WARN, "vo_mediacodec_embed",
++                         "flip_page: av_mediacodec_release_buffer ret=%d", ret);
+     mp_image_unrefp(&p->next_image);
+ }
+ 
