@@ -11,7 +11,7 @@ index a56bb1f37c..aaca4b6863 100644
                       'misc/jni.c',
                       'osdep/android/strnlen.c',
 diff --git a/video/out/vo_mediacodec_embed.c b/video/out/vo_mediacodec_embed.c
-index 08d3866d57..758c0f0a30 100644
+index 08d3866d57..0800ed0b99 100644
 --- a/video/out/vo_mediacodec_embed.c
 +++ b/video/out/vo_mediacodec_embed.c
 @@ -15,6 +15,7 @@
@@ -32,8 +32,16 @@ index 08d3866d57..758c0f0a30 100644
      assert(vo->opts->WinID != 0 && vo->opts->WinID != -1);
      hwctx->surface = (void *)(intptr_t)(vo->opts->WinID);
  
-@@ -72,7 +76,9 @@ static void flip_page(struct vo *vo)
+@@ -68,11 +72,16 @@ static int preinit(struct vo *vo)
+ static void flip_page(struct vo *vo)
+ {
+     struct priv *p = vo->priv;
+-    if (!p->next_image)
++    if (!p->next_image) {
++        __android_log_print(ANDROID_LOG_WARN, "vo_mediacodec_embed",
++                             "flip_page: next_image is NULL, early return");
          return;
++    }
  
      AVMediaCodecBuffer *buffer = (AVMediaCodecBuffer *)p->next_image->planes[3];
 -    av_mediacodec_release_buffer(buffer, 1);
@@ -43,3 +51,14 @@ index 08d3866d57..758c0f0a30 100644
      mp_image_unrefp(&p->next_image);
  }
  
+@@ -84,6 +93,10 @@ static void draw_frame(struct vo *vo, struct vo_frame *frame)
+     if (!frame->redraw && !frame->repeat)
+         mpi = mp_image_new_ref(frame->current);
+ 
++    __android_log_print(ANDROID_LOG_WARN, "vo_mediacodec_embed",
++                         "draw_frame: redraw=%d repeat=%d current=%p mpi=%p",
++                         frame->redraw, frame->repeat, (void *)frame->current, (void *)mpi);
++
+     talloc_free(p->next_image);
+     p->next_image = mpi;
+ }
